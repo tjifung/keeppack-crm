@@ -178,7 +178,7 @@ async function fetchWithAuth(url: string, options: RequestInit = {}) {
       headers["Authorization"] = `Bearer ${session.accessToken}`;
 
       // Inject Selected Sheet ID from localStorage
-      const sheetId = localStorage.getItem("selected_sheet_id");
+      const sheetId = process.env.NEXT_PUBLIC_KEEPPACK_TEAM_MODE === "true" ? null : localStorage.getItem("selected_sheet_id");
       if (sheetId) {
         headers["x-sheet-id"] = sheetId;
       }

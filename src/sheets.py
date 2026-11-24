@@ -1,3 +1,4 @@
+import os
 import gspread
 from rich.table import Table
 from rich.console import Console
@@ -82,7 +83,7 @@ class SheetManager:
             data = ws.get_all_values()
             
             # Print first 5 rows as a table for preview
-            if data:
+            if data and os.getenv("CRM_DEBUG_DATA") == "true":
                 headers = data[0]
                 table = Table(title=f"Data Preview: {sheet_name}")
                 for h in headers[:5]: # distinct col limit for display
@@ -147,7 +148,7 @@ class SheetManager:
         
         ws = sh.worksheet(worksheet_name)
         ws.append_row(row_data)
-        console.print(f"[green]Appended row to {sheet_name}: {row_data!r}[/green]")
+        console.print("[green]Appended CRM row[/green]")
 
     @sheets_api_retry
     def append_rows(self, sheet_name: str, rows_data: list, worksheet_name: str = "Sheet1"):

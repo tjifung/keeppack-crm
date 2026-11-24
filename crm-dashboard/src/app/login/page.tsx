@@ -8,14 +8,14 @@ export default function LoginPage() {
       <div className="glass-card max-w-md w-full p-8 text-center space-y-6">
         <div>
           <h1 className="text-3xl font-sans font-bold text-[var(--accent)] mb-2">
-            Sheety
+            Keeppack · Sheety
           </h1>
           <p className="text-[var(--color-ink-muted)]">
-            Sign in to connect your Google Sheets
+            Masuk dengan akun Google yang telah didaftarkan admin
           </p>
         </div>
 
-        <div className="py-4">
+        <div className="py-4">{process.env.NEXT_PUBLIC_MOCK_AUTH === "true" && <button className="w-full mb-4 p-3 border rounded" onClick={() => signIn("mock-login", { callbackUrl: "/dashboard" })}>Buka demo — data contoh fiktif</button>}
           <button
             onClick={() => signIn("google", { callbackUrl: "/dashboard" })}
             className="w-full flex items-center justify-center gap-3 px-6 py-3 rounded-lg bg-[var(--accent)] text-white hover:opacity-90 transition-all font-medium shadow-sm hover:shadow-md"
@@ -47,7 +47,7 @@ export default function LoginPage() {
         </div>
 
         <div className="text-xs text-[var(--color-ink-muted)]">
-          <p>By continuing, you agree to grant access to your Google Sheets.</p>
+          <p>Mode tim Keeppack tidak memerlukan akses Sheet untuk sales.</p>
           <p className="mt-2">Uses OAuth 2.0 for secure access.</p>
         </div>
       </div>

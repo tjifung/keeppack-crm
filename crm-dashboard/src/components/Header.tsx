@@ -292,7 +292,7 @@ export default function Header() {
           {isAuthenticated && selectedSheet && (
             <div className="relative" ref={sheetMenuRef}>
               <button
-                onClick={() => setShowSheetMenu(!showSheetMenu)}
+                onClick={() => { if (process.env.NEXT_PUBLIC_KEEPPACK_TEAM_MODE !== "true") setShowSheetMenu(!showSheetMenu); }}
                 className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg hover:bg-[var(--accent-yellow)]/20 text-[var(--color-ink-muted)] hover:text-[var(--color-ink)] transition-colors cursor-pointer"
                 title={selectedSheet}
               >
@@ -325,7 +325,7 @@ export default function Header() {
               </button>
 
               {/* Sheet Menu - Modal */}
-              {showSheetMenu && (
+              {showSheetMenu && process.env.NEXT_PUBLIC_KEEPPACK_TEAM_MODE !== "true" && (
                 <>
                   {/* Backdrop */}
                   <div

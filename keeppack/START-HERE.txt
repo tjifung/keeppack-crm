@@ -1,0 +1,9 @@
+KEEPPACK × SHEETY — PAKET UJI COBA, BUKAN APLIKASI PRODUKSI AKTIF
+Buka keeppack/PANDUAN.html terlebih dahulu.
+Frontend Next.js + backend FastAPI + Google Sheets, login Google dengan allowlist dan hak per PIC di server.
+Diperlukan hosting untuk Node/Python (Docker Compose disertakan) dan konfigurasi Google OAuth + akun layanan untuk Sheet uji.
+22 pengujian akses lulus; build frontend berhasil; npm audit runtime frontend 0 temuan pada 24 November 2026.
+Login Google nyata, koneksi Sheet, build Docker dan browser belum diuji.
+CRM aktif tidak diubah; struktur lama perlu pemetaan sebelum migrasi.
+Sumber: https://github.com/sdntsng/sheety-crm @ 215d46ff220a83187fe44f757a01ca2e4cb485b3
+README upstream menyebut MIT, namun berkas LICENSE tidak ditemukan; konfirmasi lisensi sebelum produksi/distribusi.

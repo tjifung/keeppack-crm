@@ -9,20 +9,10 @@ import CredentialsProvider from "next-auth/providers/credentials";
  */
 async function refreshAccessToken(token: any) {
   try {
-    const url =
-      "https://oauth2.googleapis.com/token?" +
-      new URLSearchParams({
-        client_id: process.env.GOOGLE_CLIENT_ID || "",
-        client_secret: process.env.GOOGLE_CLIENT_SECRET || "",
-        grant_type: "refresh_token",
-        refresh_token: token.refreshToken,
-      });
-
-    const response = await fetch(url, {
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
+    const response = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({client_id: process.env.GOOGLE_CLIENT_ID || "", client_secret: process.env.GOOGLE_CLIENT_SECRET || "", grant_type: "refresh_token", refresh_token: token.refreshToken}),
     });
 
     const refreshedTokens = await response.json();
@@ -36,10 +26,11 @@ async function refreshAccessToken(token: any) {
       accessToken: refreshedTokens.access_token,
       // Google gives expires_in in seconds
       accessTokenExpires: Date.now() + refreshedTokens.expires_in * 1000,
+      idToken: refreshedTokens.id_token ?? token.idToken,
       refreshToken: refreshedTokens.refresh_token ?? token.refreshToken, // Fall back to old refresh token
     };
   } catch (error) {
-    console.log("RefreshAccessTokenError", error);
+    console.log("Google session refresh failed");
 
     return {
       ...token,
@@ -54,7 +45,7 @@ const providers: any[] = [
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
     authorization: {
       params: {
-        scope:
+        scope: process.env.KEEPPACK_TEAM_MODE === "true" ? "openid email profile" :
           "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file openid email profile",
         prompt: "consent",
         access_type: "offline",
@@ -66,7 +57,7 @@ const providers: any[] = [
 
 // MOCK MODE: Add CredentialsProvider if enabled
 if (process.env.NEXT_PUBLIC_MOCK_AUTH === "true") {
-  console.log("[NextAuth] Mock Mode Enabled: Adding CredentialsProvider");
+  if (process.env.NODE_ENV === "production") throw new Error("Mock authentication must not be deployed in production");
   providers.push(
     CredentialsProvider({
       id: "mock-login",
@@ -93,7 +84,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (account && user) {
         console.log("[NextAuth] Initial sign-in, storing tokens");
         return {
-          accessToken: account.access_token,
+          accessToken: account.access_token || (user as any).accessToken,
+          idToken: account.id_token,
           // expires_at is seconds since epoch
           accessTokenExpires: account.expires_at
             ? account.expires_at * 1000
@@ -118,7 +110,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // @ts-ignore
       session.user = token.user;
       // @ts-ignore
-      session.accessToken = token.accessToken;
+      session.accessToken = process.env.KEEPPACK_TEAM_MODE === "true" ? token.idToken : token.accessToken;
       // @ts-ignore
       session.error = token.error;
 

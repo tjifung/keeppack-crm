@@ -31,6 +31,9 @@ async def get_sheet_manager(authorization: Optional[str] = Header(None)):
     from src.sheets import SheetManager
     import gspread
     
+    if os.getenv("KEEPPACK_TEAM_MODE") == "true":
+        raise HTTPException(403, "Sheet discovery / schema changes disabled in team mode. Configure the test Sheet on the server.")
+
     # Require Bearer token
     if not authorization:
         raise HTTPException(status_code=401, detail="Authorization header required. Please sign in.")
@@ -46,7 +49,7 @@ async def get_sheet_manager(authorization: Optional[str] = Header(None)):
         return MockSheetManager()
 
     try:
-        print(f"[Auth] Attempting token auth (first 20 chars): {token[:20]}...")
+        print("[Auth] Attempting Google authentication")
         creds = Credentials(token=token)
         gc = gspread.authorize(creds)
         # Test the connection
@@ -60,6 +63,9 @@ async def get_sheet_manager(authorization: Optional[str] = Header(None)):
             detail="Google authentication failed. Please sign out and sign in again to refresh your session."
         )
 
+if os.getenv("KEEPPACK_TEAM_MODE") == "true" and os.getenv("MOCK_DATA_MODE") == "true":
+    raise RuntimeError("Team mode must not use mock authentication/data")
+
 app = FastAPI(
     title="Sales CRM API",
     description="REST API for Sales Pipeline CRM backed by Google Sheets",
@@ -69,17 +75,7 @@ app = FastAPI(
 # CORS for Next.js frontend
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        # Local development
-        "http://localhost:3000",
-        "http://localhost:3026",
-        "http://127.0.0.1:3000",
-        "http://127.0.0.1:3026",
-        # Production
-        "https://sheety.site",
-        "https://www.sheety.site",
-        "https://sheety-crm.pages.dev",
-    ],
+    allow_origins=[origin.strip() for origin in os.getenv("CRM_ALLOWED_ORIGINS", "http://localhost:3026").split(",") if origin.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

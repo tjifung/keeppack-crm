@@ -22,7 +22,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     // Check for sheet selection in local storage
-    const saved = localStorage.getItem("selected_sheet_name");
+    const saved = process.env.NEXT_PUBLIC_KEEPPACK_TEAM_MODE === "true" ? "Keeppack — Sheet Uji" : localStorage.getItem("selected_sheet_name");
     if (saved) {
       setSelectedSheet(saved);
     }
@@ -73,9 +73,9 @@ export default function DashboardPage() {
 
   // 4. Authenticated & Sheet Selected -> Dashboard
   const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("id-ID", {
       style: "currency",
-      currency: "USD",
+      currency: "IDR",
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(value);

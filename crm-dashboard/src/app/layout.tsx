@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Outfit, JetBrains_Mono, Playfair_Display } from "next/font/google"; // Distinctive Geometric Sans + Editorial Serif
+import "@fontsource/playfair-display/400.css";
 import "./globals.css";
 import Header from "@/components/Header";
 import SessionProvider from "@/providers/SessionProvider";
@@ -12,26 +12,8 @@ import CommandPalette from "@/components/CommandPalette";
 import MobileBottomNav from "@/components/MobileBottomNav";
 import { Suspense } from "react";
 
-const sans = Outfit({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
-
-const mono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
-const serif = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-serif",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
-  title: "Sheety - Digital CRM Workspace",
+  title: "Keeppack — Sheety Uji Coba",
   description: "A tactile, paper-inspired CRM built on Google Sheets",
   icons: {
     icon: "/icon.svg",
@@ -46,7 +28,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${sans.variable} ${mono.variable} ${serif.variable} antialiased font-sans`}
+        className={`antialiased font-sans`}
       >
         <PostHogProvider>
           <Suspense fallback={null}>
@@ -57,7 +39,7 @@ export default function RootLayout({
               <KeyboardShortcutsProvider>
                 <div className="min-h-screen flex flex-col bg-paper text-ink">
                   <Header />
-                  <main className="flex-1 relative">{children}</main>
+                  <main className="flex-1 relative"><div role="status" className="px-4 py-2 text-center text-sm border-b">KEEPPACK · UJI COBA SHEETY — belum menggantikan CRM aktif</div>{children}</main>
                   <Footer />
                   {/* Spacer for mobile bottom nav */}
                   <div className="h-20 md:hidden" />

@@ -1,0 +1,22 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    env_file: keeppack/server.env
+    environment:
+      KEEPPACK_TEAM_MODE: 'true'
+      MOCK_DATA_MODE: 'false'
+    ports: ['127.0.0.1:8026:8026']
+    restart: unless-stopped
+  web:
+    build:
+      context: crm-dashboard
+      args:
+        NEXT_PUBLIC_API_URL: ${CRM_PUBLIC_API_URL:-http://localhost:8026}
+    env_file: keeppack/web.env
+    environment:
+      KEEPPACK_TEAM_MODE: 'true'
+      NEXT_PUBLIC_MOCK_AUTH: 'false'
+    ports: ['127.0.0.1:3026:3026']
+    restart: unless-stopped

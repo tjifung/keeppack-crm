@@ -19,30 +19,11 @@ async def get_crm_session(
     Supports Singleton fallback for Local Dev if no header is present (and not in Render).
     """
 
-    # 1. Local/Singleton Fallback (CLI or Single-Tenant Dev)
-    # If no Auth header is present, we check if we have server-side credentials
+    if os.getenv("KEEPPACK_TEAM_MODE") == "true":
+        from api.team import team_session
+        return team_session(authorization, x_sheet_id)
     if not authorization:
-        # Check if we have server credentials loaded globally (from server.py's old logic)
-        # But better to just re-authentication using src.auth default
-        from src.auth import authenticate
-        try:
-             # This uses local token.json or Service Account Env
-             # This uses local token.json or Service Account Env
-             gc, _ = authenticate()
-             
-             # Use a fixed key for local dev session
-             cache_key = f"local_dev::{x_sheet_id or 'default'}"
-             
-             if cache_key in _user_sessions:
-                 return _user_sessions[cache_key]
-                 
-             sheet_name = x_sheet_id or "Sales Pipeline 2026"
-             crm = CRMManager(SheetManager(gc), sheet_name=sheet_name)
-             _user_sessions[cache_key] = crm
-             return crm
-        except Exception as e:
-            print(f"Auth Fallback Error: {e}")
-            raise HTTPException(status_code=401, detail="Authentication required (Bearer Token or Server Credentials)")
+        raise HTTPException(status_code=401, detail="Bearer token required; server credential fallback disabled.")
 
     # 2. Multi-Tenant / SaaS Mode
     token = authorization.replace("Bearer ", "").strip()
@@ -52,7 +33,7 @@ async def get_crm_session(
     # MOCK MODE check
     if os.getenv("MOCK_DATA_MODE") == "true":
         # Accept any token, or specific mock token
-        print(f"[MockMode] Using Mock Data Service for token: {token[:10]}...")
+        print("[MockMode] Using isolated example data")
         from src.services.local_json import MockSheetManager
         
         # We can cache mock sessions too if we want, but it's file based so cheap to re-init

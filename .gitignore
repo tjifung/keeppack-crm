@@ -18,3 +18,13 @@ credentials.json
 
 local-files/
 .api.pid
+
+.venv/
+**/*.env
+.pytest_cache/
+*.zip
+
+# Local credentials: never commit
+**/service-account*.json
+**/credentials*.json
+**/token*.json
