@@ -4,8 +4,8 @@ Provides REST API endpoints for the Next.js dashboard.
 """
 from fastapi import FastAPI, HTTPException, Query, Header, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, field_validator
-from typing import List, Optional
+from pydantic import BaseModel, field_validator, ConfigDict, Field, StrictBool
+from typing import List, Optional, Literal
 from datetime import date
 
 import sys
@@ -627,9 +627,8 @@ def get_team_context(crm: CRMManager = Depends(get_crm_session)):
     """Authenticated PIC options; no credentials or member email addresses."""
     if not hasattr(crm, 'principal'):
         raise HTTPException(403, 'Fitur ini hanya tersedia di CRM tim.')
-    from api.team import members
     p = crm.principal
-    owners = sorted({m.owner for m in members().values()}) if p.role == 'admin' else [p.owner]
+    owners = sorted({m.owner for m in crm.team_members().values()}) if p.role == 'admin' else [p.owner]
     return {'role': p.role, 'owner': p.owner, 'owners': owners}
 
 
@@ -691,3 +690,59 @@ def search_all(
         },
         "total": len(matching_leads) + len(matching_opps),
     }
+
+
+class MemberCreate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    email: str = Field(max_length=254, pattern=r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$")
+    owner: str = Field(min_length=1, max_length=80)
+    role: Literal['admin', 'sales'] = 'sales'
+
+    @field_validator('owner')
+    @classmethod
+    def valid_owner(cls, value):
+        value = value.strip()
+        if not value or any(ord(c) < 32 for c in value):
+            raise ValueError('Nama PIC wajib diisi tanpa karakter kontrol.')
+        return value
+
+class MemberUpdate(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    role: Literal['admin', 'sales']
+    active: StrictBool
+    version: int = Field(ge=0)
+
+def admin_directory(crm):
+    if not hasattr(crm, 'principal') or crm.principal.role != 'admin':
+        raise HTTPException(403, 'Hanya admin dapat mengelola pengguna.')
+    if not getattr(crm, 'directory', None):
+        raise HTTPException(503, 'Direktori pengguna belum tersedia.')
+    return crm.directory
+
+@app.get('/api/team/users')
+def list_team_users(crm: CRMManager = Depends(get_crm_session)):
+    from dataclasses import asdict
+    directory = admin_directory(crm)
+    records, initialized = directory.load()
+    directory.require_admin(records, crm.principal)
+    return {'users': [asdict(m) for m in records], 'initialized': initialized, 'actor': crm.principal.email}
+
+@app.post('/api/team/users/initialize')
+def initialize_team_users(crm: CRMManager = Depends(get_crm_session)):
+    admin_directory(crm).initialize(crm.principal)
+    return list_team_users(crm)
+
+@app.post('/api/team/users')
+def create_team_user(data: MemberCreate, crm: CRMManager = Depends(get_crm_session)):
+    return admin_directory(crm).create(str(data.email), data.owner, data.role, crm.principal)
+
+@app.put('/api/team/users/{email}')
+def update_team_user(email: str, data: MemberUpdate, crm: CRMManager = Depends(get_crm_session)):
+    return admin_directory(crm).update(email, data.role, data.active, data.version, crm.principal)
+
+@app.get('/api/follow-ups')
+def get_follow_ups(crm: CRMManager = Depends(get_crm_session)):
+    if not hasattr(crm, 'principal'):
+        raise HTTPException(403, 'Fitur ini hanya tersedia di CRM tim.')
+    from api.followups import build_followups
+    return {**build_followups(crm.get_leads()), 'role': crm.principal.role}

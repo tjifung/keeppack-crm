@@ -51,6 +51,14 @@ export default function LeadsPage() {
     }
   }, [params, router]);
 
+  useEffect(() => {
+    const id = params.get("highlight");
+    if (!loading && id) {
+      const lead = leads.find(item => item.lead_id === id);
+      if (lead) { setEditing(lead); router.replace("/leads"); }
+    }
+  }, [params, leads, loading, router]);
+
   const visible = leads.filter(lead =>
     (!status || lead.status === status) && (!owner || lead.owner === owner) &&
     (!followUpOnly || (!!lead.next_follow_up && lead.next_follow_up <= today && !["Lost", "Unqualified"].includes(lead.status))) &&

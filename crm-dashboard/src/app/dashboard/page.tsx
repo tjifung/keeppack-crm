@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { getDashboard, DashboardData } from "@/lib/api";
 import { useSettings } from "@/providers/SettingsProvider";
+import FollowUpPanel from "@/components/FollowUpPanel";
 import StatCard from "@/components/StatCard";
 import Link from "next/link";
 import SheetSelector from "@/components/SheetSelector";
@@ -167,6 +168,8 @@ export default function DashboardPage() {
           Dashboard • {selectedSheet}
         </p>
       </div>
+
+      <FollowUpPanel />
 
       {/* Stats Grid - Pinned Notes */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">

@@ -33,7 +33,7 @@ def members():
     except (ValueError, KeyError, TypeError, AttributeError):
         raise HTTPException(503, 'Konfigurasi anggota CRM belum lengkap.')
 
-def identify(token):
+def identify(token, directory=None):
     client_id = os.getenv('GOOGLE_CLIENT_ID', '')
     if not client_id:
         raise HTTPException(503, 'Google login belum dikonfigurasi.')
@@ -43,15 +43,19 @@ def identify(token):
         raise HTTPException(401, 'Login Google tidak valid atau sudah berakhir.')
     if claims.get('email_verified') is not True:
         raise HTTPException(401, 'Email Google belum terverifikasi.')
-    user = members().get(str(claims.get('email', '')).lower())
+    user = (directory.active_members() if directory else members()).get(str(claims.get('email', '')).lower())
     if not user:
         raise HTTPException(403, 'Akun ini belum diberi akses CRM Keeppack.')
     return user
 
 class ScopedCRMManager(CRMManager):
-    def __init__(self, sm, sheet_name, principal):
+    def __init__(self, sm, sheet_name, principal, directory=None):
         super().__init__(sm, sheet_name)
         self.principal = principal
+        self.directory = directory
+
+    def team_members(self):
+        return self.directory.active_members() if self.directory else members()
 
     def permitted(self, lead):
         return self.principal.role == 'admin' or (lead.owner or '').strip().casefold() == self.principal.owner.casefold()
@@ -67,7 +71,7 @@ class ScopedCRMManager(CRMManager):
             if owner and owner.strip().casefold() != self.principal.owner.casefold():
                 raise HTTPException(403, 'Hanya admin boleh memindahkan PIC.')
             return self.principal.owner
-        if owner and owner.casefold() not in {p.owner.casefold() for p in members().values()}:
+        if owner and owner.casefold() not in {p.owner.casefold() for p in self.team_members().values()}:
             raise HTTPException(400, 'PIC belum terdaftar sebagai anggota CRM.')
         return owner
 
@@ -89,8 +93,9 @@ class ScopedCRMManager(CRMManager):
             raise HTTPException(400, 'Alasan kehilangan prospek wajib diisi untuk status Lost.')
 
     def update_lead(self, lead):
-        self.require_lead(lead.lead_id)
-        lead.owner = self.check_owner(lead.owner)
+        previous = self.require_lead(lead.lead_id)
+        if self.principal.role != "admin" or lead.owner != previous.owner:
+            lead.owner = self.check_owner(lead.owner)
         self.validate_prospect(lead)
         return super().update_lead(lead)
 
@@ -146,7 +151,6 @@ class ScopedCRMManager(CRMManager):
 def team_session(authorization, requested_sheet):
     if not authorization or not authorization.startswith('Bearer '):
         raise HTTPException(401, 'Login diperlukan.')
-    principal = identify(authorization[7:].strip())
     sheet_id = os.getenv('KEEPPACK_TEST_SHEET_ID', '')
     original_id = '1_5zTBJtzSNfjcrknzMr6w1qX7hFFfHjJNBy2nkqTaF0'
     if not sheet_id or sheet_id == original_id:
@@ -158,4 +162,11 @@ def team_session(authorization, requested_sheet):
         creds = service_account.Credentials.from_service_account_info(info, scopes=['https://www.googleapis.com/auth/spreadsheets'])
     except (KeyError, ValueError, TypeError):
         raise HTTPException(503, 'Koneksi Google Sheets server belum dikonfigurasi.')
-    return ScopedCRMManager(SheetManager(gspread.authorize(creds)), "https://docs.google.com/spreadsheets/d/" + sheet_id + "/edit", principal)
+    from api.users import UserDirectory
+    try:
+        gc = gspread.authorize(creds)
+        directory = UserDirectory(gc.open_by_key(sheet_id), members)
+    except Exception:
+        raise HTTPException(503, 'Sheet uji tidak dapat dibuka. Periksa akses service account.')
+    principal = identify(authorization[7:].strip(), directory)
+    return ScopedCRMManager(SheetManager(gc), "https://docs.google.com/spreadsheets/d/" + sheet_id + "/edit", principal, directory)

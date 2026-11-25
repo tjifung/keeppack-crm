@@ -462,3 +462,32 @@ export async function search(query: string): Promise<SearchResults> {
   );
   return handleResponse(response);
 }
+
+export interface TeamMember {
+  email: string; owner: string; role: "admin" | "sales"; active: boolean;
+  version: number; updated_at: string; updated_by: string;
+}
+export interface UserDirectoryResult { users: TeamMember[]; initialized: boolean; actor: string; }
+export async function getTeamUsers(): Promise<UserDirectoryResult> {
+  return handleResponse(await fetchWithAuth(`${API_BASE}/api/team/users`));
+}
+export async function initializeTeamUsers(): Promise<UserDirectoryResult> {
+  return handleResponse(await fetchWithAuth(`${API_BASE}/api/team/users/initialize`, { method: "POST" }));
+}
+export async function createTeamUser(data: { email: string; owner: string; role: string }): Promise<TeamMember> {
+  return handleResponse(await fetchWithAuth(`${API_BASE}/api/team/users`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+  }));
+}
+export async function updateTeamUser(member: TeamMember): Promise<TeamMember> {
+  return handleResponse(await fetchWithAuth(`${API_BASE}/api/team/users/${encodeURIComponent(member.email)}`, {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role: member.role, active: member.active, version: member.version }),
+  }));
+}
+export type FollowUpItem = Pick<Lead, "lead_id" | "company_name" | "contact_name" | "owner" | "next_action" | "next_follow_up" | "onboarding_date">;
+export type FollowUpGroup = "overdue" | "today" | "upcoming" | "onboarding";
+export interface FollowUps { as_of: string; time_zone: string; role: string; groups: Record<FollowUpGroup, FollowUpItem[]>; }
+export async function getFollowUps(): Promise<FollowUps> {
+  return handleResponse(await fetchWithAuth(`${API_BASE}/api/follow-ups`));
+}

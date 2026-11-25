@@ -1,5 +1,6 @@
 "use client";
 
+import UserManagement from "@/components/UserManagement";
 import { useEffect, useState } from "react";
 import { getConfig, Config } from "@/lib/api";
 import { useSettings } from "@/providers/SettingsProvider";
@@ -38,9 +39,10 @@ export default function SettingsPage() {
   return (
     <div className="p-8 max-w-3xl mx-auto">
       <h1 className="text-4xl font-sans font-bold text-[var(--text-primary)] mb-8 border-b-4 border-[var(--text-primary)] pb-2">
-        Workspace Settings
+        Pengaturan CRM
       </h1>
 
+      <UserManagement />
       <div className="space-y-12">
         {/* Pipeline Settings */}
         <section>
