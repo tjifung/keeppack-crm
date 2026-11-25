@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRupiah } from "@/lib/currency";
+
 import { useState } from "react";
 import { Lead, createOpportunity, updateLead, createActivity } from "@/lib/api";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
@@ -58,7 +60,7 @@ export default function ConvertLeadModal({
         lead_id: lead.lead_id,
         type: "Note",
         subject: "Lead Converted to Opportunity",
-        description: `Created opportunity: ${formData.title} with value $${formData.value}`,
+        description: `Peluang dibuat: ${formData.title} dengan nilai ${formatRupiah(formData.value)}`,
       });
 
       onSuccess();
@@ -162,12 +164,13 @@ export default function ConvertLeadModal({
               <div className="grid grid-cols-2 gap-6">
                 <div>
                   <label className="block font-mono text-xs font-bold uppercase mb-1">
-                    Value ($)
+                    Nilai peluang (Rp)
                   </label>
                   <input
                     type="number"
+                    aria-label="Nilai peluang dalam rupiah"
                     min="0"
-                    step="100"
+                    step="1"
                     className="w-full bg-[var(--bg-paper)] border border-[var(--border-pencil)] px-3 py-2 font-mono focus:border-[var(--accent-blue)] focus:outline-none"
                     value={formData.value}
                     onChange={(e) =>

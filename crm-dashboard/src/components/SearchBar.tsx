@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRupiah } from "@/lib/currency";
+
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
 import { useRouter } from "next/navigation";
@@ -192,15 +194,14 @@ export default function SearchBar() {
                         }
                       >
                         <div className="w-6 h-6 flex items-center justify-center text-[var(--accent-green)] border border-[var(--border-pencil)] bg-white group-hover:border-green-500">
-                          $
+                          Rp
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-sans font-semibold text-[var(--text-primary)] truncate">
                             {opp.title}
                           </p>
                           <p className="text-xs font-mono text-[var(--text-secondary)] truncate">
-                            {opp.lead?.company_name} • $
-                            {opp.value.toLocaleString()}
+                            {opp.lead?.company_name} • {formatRupiah(opp.value)}
                           </p>
                         </div>
                       </button>

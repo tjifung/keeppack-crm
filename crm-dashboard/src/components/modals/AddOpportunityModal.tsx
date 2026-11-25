@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRupiah } from "@/lib/currency";
+
 import { useState, useEffect } from "react";
 import {
   createOpportunity,
@@ -156,11 +158,12 @@ export default function AddOpportunityModal({
             <div className="grid grid-cols-2 gap-6">
               <div>
                 <label className="block font-mono text-xs font-bold uppercase mb-1">
-                  Value ($)
+                  Nilai peluang (Rp)
                 </label>
                 <input
                   required
                   type="number"
+                    aria-label="Nilai peluang dalam rupiah"
                   min="0"
                   className="w-full bg-[var(--bg-paper)] border border-[var(--border-pencil)] px-3 py-2 font-mono focus:border-[var(--accent-blue)] focus:outline-none"
                   value={formData.value || ""}

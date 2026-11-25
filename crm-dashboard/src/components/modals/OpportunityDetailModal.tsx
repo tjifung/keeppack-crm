@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRupiah } from "@/lib/currency";
+
 import { useState, useEffect, useRef } from "react";
 import {
   Opportunity,
@@ -90,14 +92,7 @@ export default function OpportunityDetailModal({
     onKeyPressed: onClose,
   });
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  const formatCurrency = formatRupiah;
 
   return (
     <div

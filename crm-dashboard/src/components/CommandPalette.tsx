@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRupiah } from "@/lib/currency";
+
 import { Command } from "cmdk";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -14,7 +16,7 @@ import {
   Moon,
   BarChart3,
   Search,
-  DollarSign,
+  Banknote,
 } from "lucide-react";
 
 interface CommandPaletteProps {
@@ -201,11 +203,11 @@ export default function CommandPalette({
                     }
                     value={`opportunity ${opp.title} ${opp.lead?.company_name}`}
                   >
-                    <DollarSign className="mr-2 w-4 h-4 text-[var(--text-muted)]" />
+                    <Banknote className="mr-2 w-4 h-4 text-[var(--text-muted)]" />
                     <div className="flex flex-col">
                       <span className="font-bold">{opp.title}</span>
                       <span className="text-xs text-[var(--text-secondary)]">
-                        {opp.lead?.company_name} • ${opp.value}
+                        {opp.lead?.company_name} • {formatRupiah(opp.value)}
                       </span>
                     </div>
                   </Command.Item>

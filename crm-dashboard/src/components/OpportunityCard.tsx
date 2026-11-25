@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRupiah } from "@/lib/currency";
+
 import { useEffect, useState } from "react";
 import {
   Opportunity,
@@ -40,14 +42,7 @@ export default function OpportunityCard({
     fetchAnalysis();
   }, [opportunity.opp_id]);
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  const formatCurrency = formatRupiah;
 
   const stageClass = opportunity.stage.toLowerCase().replace(/\s+/g, "-");
 

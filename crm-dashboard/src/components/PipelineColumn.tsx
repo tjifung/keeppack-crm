@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRupiah } from "@/lib/currency";
+
 import { PipelineStage, Opportunity, updateOpportunityStage } from "@/lib/api";
 import OpportunityCard from "./OpportunityCard";
 import { useState } from "react";
@@ -54,14 +56,7 @@ export default function PipelineColumn({
     }
   };
 
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  const formatCurrency = formatRupiah;
 
   const colorClass = defaultColor;
 
