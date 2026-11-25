@@ -8,6 +8,7 @@ import {
   Activity,
   getActivities,
   createActivity,
+  updateOpportunity,
   getOpportunityAnalysis,
   OpportunityAnalysis,
 } from "@/lib/api";
@@ -29,6 +30,40 @@ export default function OpportunityDetailModal({
   const [loadingAnalysis, setLoadingAnalysis] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [currentValue, setCurrentValue] = useState(opportunity.value);
+  const [valueInput, setValueInput] = useState(String(opportunity.value));
+  const [editingValue, setEditingValue] = useState(false);
+  const [savingValue, setSavingValue] = useState(false);
+  const [valueError, setValueError] = useState("");
+
+  useEffect(() => {
+    setCurrentValue(opportunity.value);
+    setValueInput(String(opportunity.value));
+    setEditingValue(false);
+    setValueError("");
+  }, [opportunity.opp_id, opportunity.value]);
+
+  const saveValue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setValueError("");
+    const value = Number(valueInput);
+    if (!valueInput.trim() || !Number.isSafeInteger(value) || value < 0) {
+      setValueError("Isi nominal rupiah berupa angka bulat 0 atau lebih, tanpa titik atau koma.");
+      return;
+    }
+    setSavingValue(true);
+    try {
+      const saved = await updateOpportunity(opportunity.opp_id, { value });
+      setCurrentValue(saved.value);
+      setValueInput(String(saved.value));
+      setEditingValue(false);
+      onUpdate();
+    } catch (err) {
+      setValueError(err instanceof Error ? err.message : "Nilai peluang gagal disimpan.");
+    } finally {
+      setSavingValue(false);
+    }
+  };
 
   useEffect(() => {
     loadActivities();
@@ -134,11 +169,14 @@ export default function OpportunityDetailModal({
           <div className="flex flex-wrap gap-4 mt-6">
             <div className="flex flex-col border-r border-[var(--border-pencil)] pr-6">
               <span className="font-mono text-[10px] text-[var(--text-muted)] uppercase">
-                Pipeline Value
+                Nilai peluang (Rp)
               </span>
               <span className="font-sans font-bold text-xl text-[var(--text-primary)]">
-                {formatCurrency(opportunity.value)}
+                {formatCurrency(currentValue)}
               </span>
+              {!editingValue && <button type="button" className="text-sm underline text-left mt-2" onClick={() => {
+                setValueInput(String(currentValue)); setValueError(""); setEditingValue(true);
+              }}>Edit nilai</button>}
             </div>
             <div className="flex flex-col border-r border-[var(--border-pencil)] pr-6">
               <span className="font-mono text-[10px] text-[var(--text-muted)] uppercase">
@@ -157,6 +195,16 @@ export default function OpportunityDetailModal({
               </span>
             </div>
           </div>
+          {editingValue && <form onSubmit={saveValue} className="mt-4 border p-3 bg-white space-y-3">
+            <label htmlFor="opportunity-rupiah" className="block font-bold">Nilai baru dalam rupiah</label>
+            <p className="text-sm">Ketik tanpa pemisah ribuan. Contoh: 1500000 untuk Rp1.500.000. Tidak ada konversi kurs otomatis.</p>
+            <input id="opportunity-rupiah" type="number" min="0" step="1" required disabled={savingValue} className="border p-2 w-full" value={valueInput} onChange={e => setValueInput(e.target.value)} />
+            {valueError && <p role="alert" className="text-red-700">{valueError}</p>}
+            <div className="flex gap-3">
+              <button type="submit" className="btn-primary" disabled={savingValue}>{savingValue ? "Menyimpan…" : "Simpan nilai"}</button>
+              <button type="button" disabled={savingValue} onClick={() => { setEditingValue(false); setValueError(""); }}>Batal</button>
+            </div>
+          </form>}
         </div>
 
         {/* Body - Lined Paper Background */}
