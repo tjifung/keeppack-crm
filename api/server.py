@@ -104,6 +104,13 @@ class LeadCreate(BaseModel):
     linkedin_url: Optional[str] = None
     logo_url: Optional[str] = None
     owner: Optional[str] = None
+    inbound_date: Optional[date] = None
+    onboarding_date: Optional[date] = None
+    next_action: Optional[str] = None
+    next_follow_up: Optional[date] = None
+    location: Optional[str] = None
+    channel: Optional[str] = None
+    loss_reason: Optional[str] = None
 
 
 class LeadUpdate(BaseModel):
@@ -123,6 +130,13 @@ class LeadUpdate(BaseModel):
     score: Optional[int] = None
     heat_level: Optional[str] = None
     owner: Optional[str] = None
+    inbound_date: Optional[date] = None
+    onboarding_date: Optional[date] = None
+    next_action: Optional[str] = None
+    next_follow_up: Optional[date] = None
+    location: Optional[str] = None
+    channel: Optional[str] = None
+    loss_reason: Optional[str] = None
 
 
 class OpportunityCreate(BaseModel):
@@ -298,6 +312,13 @@ def create_lead(
         linkedin_url=data.linkedin_url,
         logo_url=data.logo_url,
         owner=data.owner,
+        inbound_date=data.inbound_date,
+        onboarding_date=data.onboarding_date,
+        next_action=data.next_action,
+        next_follow_up=data.next_follow_up,
+        location=data.location,
+        channel=data.channel,
+        loss_reason=data.loss_reason,
     )
     created = crm.add_lead(lead)
     
@@ -344,6 +365,12 @@ def update_lead(lead_id: str, data: LeadUpdate, crm: CRMManager = Depends(get_cr
         lead.enrichment_status = data.enrichment_status
     if data.owner is not None:
         lead.owner = data.owner
+
+    # Explicit null clears optional fields; omission preserves existing data.
+    for field in ('inbound_date', 'onboarding_date', 'next_action',
+                  'next_follow_up', 'location', 'channel', 'loss_reason'):
+        if field in data.model_fields_set:
+            setattr(lead, field, getattr(data, field))
 
     success = crm.update_lead(lead)
     if not success:
@@ -593,6 +620,17 @@ def get_config():
         "activity_types": [t.value for t in ActivityType],
         "company_sizes": [s.value for s in CompanySize],
     }
+
+
+@app.get("/api/team/context")
+def get_team_context(crm: CRMManager = Depends(get_crm_session)):
+    """Authenticated PIC options; no credentials or member email addresses."""
+    if not hasattr(crm, 'principal'):
+        raise HTTPException(403, 'Fitur ini hanya tersedia di CRM tim.')
+    from api.team import members
+    p = crm.principal
+    owners = sorted({m.owner for m in members().values()}) if p.role == 'admin' else [p.owner]
+    return {'role': p.role, 'owner': p.owner, 'owners': owners}
 
 
 # =============================================================================

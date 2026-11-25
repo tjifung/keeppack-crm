@@ -130,12 +130,12 @@ export default function DashboardPage() {
             <Link href="/leads" className="btn-primary">
               Create First Lead
             </Link>
-            <button
+            {process.env.NEXT_PUBLIC_KEEPPACK_TEAM_MODE !== "true" && <button
               onClick={() => setSelectedSheet(null)}
               className="font-mono text-xs underline hover:text-[var(--accent-blue)]"
             >
               Change Sheet
-            </button>
+            </button>}
           </div>
         </div>
       </div>

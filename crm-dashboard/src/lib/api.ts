@@ -40,6 +40,13 @@ export interface Lead {
   created_at: string;
   updated_at: string;
   owner?: string;
+  inbound_date?: string | null;
+  onboarding_date?: string | null;
+  next_action?: string | null;
+  next_follow_up?: string | null;
+  location?: string | null;
+  channel?: string | null;
+  loss_reason?: string | null;
 }
 
 export interface Opportunity {
@@ -117,6 +124,17 @@ export interface Config {
   lead_sources: string[];
   activity_types: string[];
   company_sizes: string[];
+}
+
+export interface TeamContext {
+  role: "admin" | "sales";
+  owner: string;
+  owners: string[];
+}
+
+export async function getTeamContext(): Promise<TeamContext> {
+  const response = await fetchWithAuth(`${API_BASE}/api/team/context`);
+  return handleResponse<TeamContext>(response);
 }
 
 // Helper for handling fetch responses with auth and rate limit detection

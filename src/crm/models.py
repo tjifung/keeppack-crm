@@ -88,6 +88,15 @@ class Lead(BaseModel):
     updated_at: datetime = Field(default_factory=datetime.now)
     owner: Optional[str] = None
 
+    # Append-only Keeppack columns: retain the original 19 column positions.
+    inbound_date: Optional[date] = None
+    onboarding_date: Optional[date] = None
+    next_action: Optional[str] = None
+    next_follow_up: Optional[date] = None
+    location: Optional[str] = None
+    channel: Optional[str] = None
+    loss_reason: Optional[str] = None
+
     def to_row(self) -> list:
         """Convert to sheet row format."""
         return [
@@ -110,6 +119,13 @@ class Lead(BaseModel):
             self.created_at.isoformat(),
             self.updated_at.isoformat(),
             self.owner or "",
+            self.inbound_date.isoformat() if self.inbound_date else "",
+            self.onboarding_date.isoformat() if self.onboarding_date else "",
+            self.next_action or "",
+            self.next_follow_up.isoformat() if self.next_follow_up else "",
+            self.location or "",
+            self.channel or "",
+            self.loss_reason or "",
         ]
 
     @classmethod
@@ -166,6 +182,13 @@ class Lead(BaseModel):
                 created_at=datetime.fromisoformat(row[16]) if len(row) > 16 and row[16] else datetime.now(),
                 updated_at=datetime.fromisoformat(row[17]) if len(row) > 17 and row[17] else datetime.now(),
                 owner=row[18] if len(row) > 18 and row[18] else None,
+                inbound_date=row[19] if len(row) > 19 and row[19] else None,
+                onboarding_date=row[20] if len(row) > 20 and row[20] else None,
+                next_action=row[21] if len(row) > 21 and row[21] else None,
+                next_follow_up=row[22] if len(row) > 22 and row[22] else None,
+                location=row[23] if len(row) > 23 and row[23] else None,
+                channel=row[24] if len(row) > 24 and row[24] else None,
+                loss_reason=row[25] if len(row) > 25 and row[25] else None,
             )
         except Exception as e:
             print(f"[Warning] Failed to parse Lead row: {row[:3]}... Error: {e}")
@@ -184,7 +207,9 @@ class Lead(BaseModel):
             "status", "source", "industry", "company_size", "notes",
             "website", "linkedin_url", "logo_url", "enrichment_status",
             "score", "heat_level",
-            "created_at", "updated_at", "owner"
+            "created_at", "updated_at", "owner",
+            "inbound_date", "onboarding_date", "next_action", "next_follow_up",
+            "location", "channel", "loss_reason"
         ]
 
 

@@ -75,12 +75,23 @@ class ScopedCRMManager(CRMManager):
         return [lead for lead in super().get_leads() if self.permitted(lead)]
 
     def add_lead(self, lead):
-        lead.owner = self.check_owner(lead.owner)
+        lead.owner = self.check_owner(lead.owner or self.principal.owner)
+        self.validate_prospect(lead)
         return super().add_lead(lead)
+
+    @staticmethod
+    def validate_prospect(lead):
+        if not lead.company_name.strip() or not lead.contact_name.strip():
+            raise HTTPException(400, 'Nama perusahaan dan kontak wajib diisi.')
+        if bool((lead.next_action or '').strip()) != bool(lead.next_follow_up):
+            raise HTTPException(400, 'Isi tindakan dan tanggal follow-up bersamaan, atau kosongkan keduanya.')
+        if lead.status.value == 'Lost' and not (lead.loss_reason or '').strip():
+            raise HTTPException(400, 'Alasan kehilangan prospek wajib diisi untuk status Lost.')
 
     def update_lead(self, lead):
         self.require_lead(lead.lead_id)
         lead.owner = self.check_owner(lead.owner)
+        self.validate_prospect(lead)
         return super().update_lead(lead)
 
     def delete_lead(self, lead_id):

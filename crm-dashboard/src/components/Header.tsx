@@ -140,7 +140,7 @@ export default function Header() {
           <Link href="/" className="header-logo group flex items-center gap-2">
             <SheetyIcon className="w-6 h-6 text-[var(--text-primary)]" />
             <span className="font-sans italic text-2xl group-hover:text-[var(--accent-blue)] transition-colors">
-              Sheety
+              Keeppack
             </span>
           </Link>
 
@@ -225,7 +225,7 @@ export default function Header() {
         <Link href="/" className="header-logo group flex items-center gap-2">
           <SheetyIcon className="w-5 h-5 text-[var(--text-primary)] group-hover:text-[var(--accent-blue)] transition-colors" />
           <span className="font-sans italic text-2xl group-hover:text-[var(--accent-blue)] transition-colors">
-            Sheety
+            Keeppack
           </span>
         </Link>
 

@@ -85,3 +85,76 @@ def test_api_anonymous_denied_even_with_service_credentials(monkeypatch):
     with TestClient(app) as client:
         for path in ['/api/leads','/api/dashboard','/api/pipeline','/api/activities','/api/search?q=x']:
             assert client.get(path).status_code==401
+
+
+def test_keeppack_columns_preserve_old_row_positions():
+    from datetime import date
+    lead = Lead(company_name='Roundtrip', contact_name='Contact', owner='Dian',
+                inbound_date=date(2030, 1, 2), onboarding_date=date(2030, 2, 3),
+                next_action='Kirim proposal', next_follow_up=date(2030, 1, 4),
+                location='Kamal', channel='Google Ads', loss_reason='Harga')
+    row = lead.to_row()
+    assert len(row) == len(Lead.headers()) == 26
+    assert row[18] == 'Dian' and row[19] == '2030-01-02'
+    assert Lead.from_row(row).model_dump() == lead.model_dump()
+    old = Lead.from_row(row[:19])
+    assert old.owner == 'Dian' and old.company_name == 'Roundtrip'
+    assert old.inbound_date is None and old.next_action is None
+
+
+def test_future_dates_save_and_clear_through_api(crm):
+    from fastapi.testclient import TestClient
+    from api.server import app
+    app.dependency_overrides[get_crm_session] = lambda: crm
+    try:
+        with TestClient(app) as client:
+            result = client.post('/api/leads', json={
+                'company_name':'Tanggal Masa Depan', 'contact_name':'Kontak',
+                'inbound_date':'2030-01-02', 'onboarding_date':'2030-02-03',
+                'next_action':'Hubungi', 'next_follow_up':'2030-01-04',
+                'location':'Kamal', 'channel':'Google Ads',
+            })
+            assert result.status_code == 201
+            lead_id = result.json()['lead_id']
+            assert client.get(f'/api/leads/{lead_id}').json()['onboarding_date'] == '2030-02-03'
+            result = client.put(f'/api/leads/{lead_id}',json={
+                'inbound_date':None, 'onboarding_date':None,
+                'next_action':'', 'next_follow_up':None,
+            })
+            assert result.status_code == 200
+            saved = client.get(f'/api/leads/{lead_id}').json()
+            assert saved['inbound_date'] is None and saved['next_follow_up'] is None
+            assert saved['channel'] == 'Google Ads' and saved['owner'] == 'Dian'
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_follow_up_and_lost_validation(crm):
+    from fastapi.testclient import TestClient
+    from api.server import app
+    app.dependency_overrides[get_crm_session] = lambda: crm
+    try:
+        with TestClient(app) as client:
+            for data in [{'next_action':'Hubungi'}, {'next_follow_up':'2030-01-01'}, {'status':'Lost'}]:
+                assert client.put('/api/leads/d',json=data).status_code == 400
+            assert client.put('/api/leads/d',json={'status':'Lost','loss_reason':'Tidak cocok layanan'}).status_code == 200
+            assert client.put('/api/leads/d',json={'onboarding_date':'2030-02-31'}).status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_pic_options_follow_authenticated_role(crm):
+    from fastapi.testclient import TestClient
+    from api.server import app
+    app.dependency_overrides[get_crm_session] = lambda: crm
+    try:
+        with TestClient(app) as client:
+            assert client.get('/api/team/context').json() == {'role':'sales','owner':'Dian','owners':['Dian']}
+            crm.principal = Principal('admin@example.test','admin','Admin')
+            context = client.get('/api/team/context').json()
+            assert context['owners'] == ['Admin','Dian','Rizky']
+            assert 'email' not in context
+            new = client.post('/api/leads',json={'company_name':'Admin entry','contact_name':'X'}).json()
+            assert new['owner'] == 'Admin'
+    finally:
+        app.dependency_overrides.clear()

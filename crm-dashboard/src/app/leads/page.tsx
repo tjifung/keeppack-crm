@@ -1,595 +1,155 @@
 "use client";
-import {
-  Copy,
-  Check,
-  ExternalLink,
-  Linkedin,
-  Globe,
-  Sparkles,
-} from "lucide-react";
-import { useEffect, useState, useRef } from "react";
+
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getLeads, createLead, Lead, getConfig, Config } from "@/lib/api";
+import { getLeads, createLead, updateLead, getConfig, getTeamContext, Lead, Config, TeamContext } from "@/lib/api";
 import ConvertLeadModal from "@/components/modals/ConvertLeadModal";
-import { useSettings } from "@/providers/SettingsProvider";
-import { useKeyboardShortcut } from "@/hooks/useKeyboardShortcut";
+
+const statusLabels: Record<string, string> = {
+  New: "Baru", Contacted: "Sudah dihubungi", Qualified: "Terkualifikasi",
+  Unqualified: "Tidak sesuai", Lost: "Gagal / Lost", Unknown: "Perlu verifikasi",
+};
+const sourceLabels: Record<string, string> = {
+  Website: "Website", Referral: "Referensi", "Cold Outreach": "Outbound",
+  Event: "Acara", LinkedIn: "LinkedIn", Other: "Lainnya",
+};
+function displayDate(value?: string | null) {
+  if (!value) return "—";
+  const parts = value.slice(0, 10).split("-");
+  return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : value;
+}
 
 export default function LeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [config, setConfig] = useState<Config | null>(null);
+  const [team, setTeam] = useState<TeamContext | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showModal, setShowModal] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("");
-  const [leadToConvert, setLeadToConvert] = useState<Lead | null>(null);
-  const { hiddenStatuses } = useSettings();
-  const [copiedLeadId, setCopiedLeadId] = useState<string | null>(null);
-
-  const searchParams = useSearchParams();
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState<Lead | "new" | null>(null);
+  const [converting, setConverting] = useState<Lead | null>(null);
+  const [status, setStatus] = useState("");
+  const [owner, setOwner] = useState("");
+  const [search, setSearch] = useState("");
+  const [followUpOnly, setFollowUpOnly] = useState(false);
+  const params = useSearchParams();
   const router = useRouter();
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 
-  useEffect(() => {
-    if (searchParams.get("action") === "new") {
-      setShowModal(true);
-      router.replace("/leads");
-    }
-  }, [searchParams, router]);
-
-  const copyEmail = async (email: string, leadId: string) => {
+  async function load() {
+    setError("");
     try {
-      if (navigator.clipboard && window.isSecureContext) {
-        await navigator.clipboard.writeText(email);
-      } else {
-        // Fallback for non-secure contexts
-        const textArea = document.createElement("textarea");
-        textArea.value = email;
-        textArea.style.position = "fixed";
-        textArea.style.left = "-9999px";
-        textArea.style.top = "0";
-        document.body.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-        document.execCommand("copy");
-        document.body.removeChild(textArea);
-      }
-      setCopiedLeadId(leadId);
-      setTimeout(() => setCopiedLeadId(null), 2000);
+      const [data, options, context] = await Promise.all([getLeads(), getConfig(), getTeamContext()]);
+      setLeads(data.leads); setConfig(options); setTeam(context);
     } catch (err) {
-      console.error("Failed to copy email", err);
-    }
-  };
-
-  // Keyboard shortcut: N to create new lead
-  useKeyboardShortcut({
-    key: "n",
-    description: "New Lead",
-    section: "Actions",
-    onKeyPressed: () => setShowModal(true),
-  });
-
-  const fetchLeads = async () => {
-    try {
-      const leadsData = await getLeads();
-      setLeads(leadsData.leads);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch leads");
-    }
-  };
-
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const [leadsData, configData] = await Promise.all([
-          getLeads(),
-          getConfig(),
-        ]);
-        setLeads(leadsData.leads);
-        setConfig(configData);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to fetch leads");
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchData();
-  }, []);
-
-  // Polling for enriching leads
-  useEffect(() => {
-    const enrichingLeads = leads.filter(
-      (l) => l.enrichment_status === "Enriching",
-    );
-    if (enrichingLeads.length === 0) return;
-
-    const interval = setInterval(() => {
-      fetchLeads();
-    }, 3000);
-
-    return () => clearInterval(interval);
-  }, [leads]);
-
-  const filteredLeads = statusFilter
-    ? leads.filter((l) => l.status === statusFilter)
-    : leads;
-
-  if (loading) {
-    return (
-      <div className="p-8">
-        <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-[var(--bg-surface)] rounded w-1/4"></div>
-          <div className="h-64 bg-white rounded border border-gray-200"></div>
-        </div>
-      </div>
-    );
+      setError(err instanceof Error ? err.message : "Gagal memuat prospek.");
+    } finally { setLoading(false); }
   }
-
-  if (error)
-    return <div className="p-8 text-red-500 font-mono">Error: {error}</div>;
-
-  return (
-    <div className="p-8 max-w-7xl mx-auto">
-      {/* Header */}
-      <div className="mb-8 flex justify-between items-end border-b-4 border-[var(--text-primary)] pb-4">
-        <div>
-          <h1 className="text-4xl font-sans font-bold text-[var(--text-primary)] leading-none">
-            Values Ledger
-          </h1>
-          <p className="font-mono text-sm text-[var(--text-secondary)] mt-2 uppercase tracking-widest">
-            {leads.length} Records Found • {new Date().toLocaleDateString()}
-          </p>
-        </div>
-        <button
-          className="btn-primary flex items-center gap-2"
-          onClick={() => setShowModal(true)}
-        >
-          <span className="text-xl leading-none">+</span> New Entry
-        </button>
-      </div>
-
-      {/* Filters - Tabs Style */}
-      <div className="mb-6 flex justify-between items-end">
-        <div className="flex gap-2 overflow-x-auto pb-2 flex-1 scrollbar-hide">
-          <button
-            onClick={() => setStatusFilter("")}
-            className={`px-4 py-2 font-mono text-xs font-bold uppercase transition-all border-b-2 whitespace-nowrap ${statusFilter === "" ? "border-[var(--accent-blue)] text-[var(--text-primary)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
-          >
-            All Entries
-          </button>
-          {config?.lead_statuses
-            .filter((status) => !hiddenStatuses.includes(status))
-            .map((status: string) => (
-              <button
-                key={status}
-                onClick={() => setStatusFilter(status)}
-                className={`px-4 py-2 font-mono text-xs font-bold uppercase transition-all border-b-2 whitespace-nowrap ${statusFilter === status ? "border-[var(--accent-blue)] text-[var(--text-primary)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}
-              >
-                {status}
-              </button>
-            ))}
-        </div>
-      </div>
-
-      {/* Leads Table - Ledger Style */}
-      <div className="bg-white border-2 border-[var(--border-ink)] shadow-[4px_4px_0px_rgba(0,0,0,0.1)] overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[800px]">
-            <thead className="bg-[var(--bg-paper)] border-b-2 border-[var(--border-ink)]">
-              <tr>
-                <th className="p-4 font-sans font-bold text-[var(--text-primary)] border-r border-[var(--border-pencil)]">
-                  Company
-                </th>
-                <th className="p-4 font-sans font-bold text-[var(--text-primary)] border-r border-[var(--border-pencil)]">
-                  Contact Person
-                </th>
-                <th className="p-4 font-sans font-bold text-[var(--text-primary)] border-r border-[var(--border-pencil)]">
-                  Contact Info
-                </th>
-                <th className="p-4 font-sans font-bold text-[var(--text-primary)] border-r border-[var(--border-pencil)] w-32 text-center">
-                  Score
-                </th>
-                <th className="p-4 font-sans font-bold text-[var(--text-primary)] border-r border-[var(--border-pencil)] w-32 text-center">
-                  Status
-                </th>
-                <th className="p-4 font-sans font-bold text-[var(--text-primary)] w-32 text-center">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-pencil)] divide-dashed">
-              {filteredLeads.map((lead) => (
-                <tr
-                  key={lead.lead_id}
-                  className="hover:bg-[var(--bg-hover)] transition-colors group"
-                >
-                  <td className="p-4 border-r border-[var(--border-pencil)] border-dashed">
-                    <div className="flex items-start gap-3">
-                      {lead.logo_url && (
-                        <img
-                          src={lead.logo_url}
-                          alt=""
-                          className="w-8 h-8 rounded border border-[var(--border-pencil)] object-contain bg-white"
-                        />
-                      )}
-                      <div>
-                        <span className="font-sans font-bold text-lg text-[var(--text-primary)] flex items-center gap-2">
-                          {lead.company_name}
-                          {lead.enrichment_status === "Enriching" && (
-                            <Sparkles
-                              size={14}
-                              className="text-[var(--accent-blue)] animate-pulse"
-                            />
-                          )}
-                        </span>
-                        <div className="flex items-center gap-2 mt-1">
-                          <div className="font-mono text-[10px] text-[var(--text-secondary)] uppercase">
-                            {lead.source}
-                          </div>
-                          {lead.industry && (
-                            <>
-                              <span className="text-[var(--text-muted)]">
-                                •
-                              </span>
-                              <div className="font-mono text-[10px] text-[var(--accent-blue)] uppercase">
-                                {lead.industry}
-                              </div>
-                            </>
-                          )}
-                        </div>
-                        <div className="flex gap-2 mt-2">
-                          {lead.website && (
-                            <a
-                              href={lead.website}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[var(--text-secondary)] hover:text-[var(--accent-blue)] transition-colors"
-                              title="Website"
-                            >
-                              <Globe size={14} />
-                            </a>
-                          )}
-                          {lead.linkedin_url && (
-                            <a
-                              href={lead.linkedin_url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[var(--text-secondary)] hover:text-[var(--accent-blue)] transition-colors"
-                              title="LinkedIn"
-                            >
-                              <Linkedin size={14} />
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="p-4 border-r border-[var(--border-pencil)] border-dashed">
-                    <span className="font-sans text-[var(--text-primary)]">
-                      {lead.contact_name}
-                    </span>
-                  </td>
-                  <td className="p-4 border-r border-[var(--border-pencil)] border-dashed">
-                    <div className="font-mono text-xs text-[var(--text-secondary)]">
-                      {lead.contact_email && (
-                        <div className="flex items-center gap-2">
-                          <a
-                            href={`mailto:${lead.contact_email}`}
-                            className="hover:underline"
-                          >
-                            ✉️ {lead.contact_email}
-                          </a>
-
-                          <button
-                            type="button"
-                            aria-label="Copy email address"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              copyEmail(lead.contact_email!, lead.lead_id);
-                            }}
-                            className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors p-1"
-                            title="Copy email"
-                          >
-                            {copiedLeadId === lead.lead_id ? (
-                              <Check size={14} className="text-green-600" />
-                            ) : (
-                              <Copy size={14} />
-                            )}
-                          </button>
-                        </div>
-                      )}
-                      {lead.contact_phone && <div>📞 {lead.contact_phone}</div>}
-                    </div>
-                  </td>
-                  <td className="p-4 border-r border-[var(--border-pencil)] border-dashed text-center">
-                    <div className="flex flex-col items-center">
-                      <span
-                        className={`text-lg font-bold ${getScoreColor(lead.score)}`}
-                      >
-                        {lead.score !== undefined && lead.score !== null
-                          ? lead.score
-                          : "—"}
-                      </span>
-                      {lead.heat_level && (
-                        <span
-                          className={`text-[10px] font-mono font-bold uppercase ${getHeatColor(lead.heat_level)}`}
-                        >
-                          {lead.heat_level}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="p-4 border-r border-[var(--border-pencil)] border-dashed text-center">
-                    <StatusBadge
-                      status={lead.status}
-                      enrichmentStatus={lead.enrichment_status}
-                    />
-                  </td>
-                  <td className="p-4 text-center">
-                    {lead.status !== "Qualified" &&
-                      lead.status !== "Lost" &&
-                      lead.status !== "Unqualified" && (
-                        <button
-                          className="px-3 py-1 font-mono text-[10px] uppercase font-bold border border-[var(--border-pencil)] rounded bg-white hover:bg-[var(--accent-green)] hover:text-white hover:border-[var(--accent-green)] transition-all shadow-sm"
-                          onClick={() => setLeadToConvert(lead)}
-                        >
-                          Convert →
-                        </button>
-                      )}
-                    {lead.status === "Qualified" && (
-                      <span className="font-sans italic text-xs text-green-600">
-                        ✓ In Pipeline
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {filteredLeads.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={6}
-                    className="p-12 text-center text-[var(--text-secondary)] font-sans italic border-b border-[var(--border-pencil)]"
-                  >
-                    No entries found in the ledger.
-                  </td>
-                </tr>
-              )}
-              {/* Empty rows filler for ledger look */}
-              {[1, 2, 3].map((i) => (
-                <tr key={`empty-${i}`} className="h-16">
-                  <td className="border-r border-[var(--border-pencil)] border-dashed"></td>
-                  <td className="border-r border-[var(--border-pencil)] border-dashed"></td>
-                  <td className="border-r border-[var(--border-pencil)] border-dashed"></td>
-                  <td className="border-r border-[var(--border-pencil)] border-dashed"></td>
-                  <td className="border-r border-[var(--border-pencil)] border-dashed"></td>
-                  <td></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Add Lead Modal */}
-      {showModal && (
-        <AddLeadModal
-          config={config}
-          onClose={() => setShowModal(false)}
-          onAdded={(lead) => {
-            setLeads([...leads, lead]);
-            setShowModal(false);
-          }}
-        />
-      )}
-
-      {/* Convert Lead Modal */}
-      {leadToConvert && (
-        <ConvertLeadModal
-          lead={leadToConvert}
-          onClose={() => setLeadToConvert(null)}
-          onSuccess={() => {
-            setLeadToConvert(null);
-            fetchLeads();
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function getScoreColor(score?: number) {
-  if (score === undefined || score === null) return "text-[var(--text-muted)]";
-  if (score >= 80) return "text-green-600";
-  if (score >= 50) return "text-yellow-600";
-  return "text-red-600";
-}
-
-function getHeatColor(heat?: string) {
-  switch (heat) {
-    case "Hot":
-      return "text-orange-600";
-    case "Warm":
-      return "text-yellow-600";
-    case "Cold":
-      return "text-blue-600";
-    default:
-      return "text-[var(--text-muted)]";
-  }
-}
-
-function StatusBadge({
-  status,
-  enrichmentStatus,
-}: {
-  status: string;
-  enrichmentStatus?: string;
-}) {
-  // "Stamped" look
-  const colors: Record<string, string> = {
-    New: "border-blue-500 text-blue-600",
-    Contacted: "border-yellow-500 text-yellow-600",
-    Qualified: "border-green-500 text-green-600 transform -rotate-2", // Qualified gets a jaunty tilt
-    Unqualified: "border-gray-400 text-gray-500",
-    Lost: "border-red-500 text-red-600 opacity-70",
-  };
-
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <span
-        className={`inline-block px-3 py-1 text-xs font-mono font-bold uppercase border-2 rounded ${colors[status] || "border-gray-800 text-gray-800"}`}
-      >
-        {status}
-      </span>
-      {enrichmentStatus === "Enriching" && (
-        <span className="font-mono text-[9px] text-[var(--accent-blue)] animate-pulse uppercase font-bold">
-          ✨ Enriching...
-        </span>
-      )}
-    </div>
-  );
-}
-
-function AddLeadModal({
-  config,
-  onClose,
-  onAdded,
-}: {
-  config: Config | null;
-  onClose: () => void;
-  onAdded: (lead: Lead) => void;
-}) {
-  const [loading, setLoading] = useState(false);
-  const [formData, setFormData] = useState({
-    company_name: "",
-    contact_name: "",
-    contact_email: "",
-    contact_phone: "",
-    source: "Other",
-  });
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    try {
-      const lead = await createLead(formData);
-      onAdded(lead);
-    } catch (err) {
-      console.error("Failed to create lead:", err);
-    } finally {
-      setLoading(false);
+  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    if (params.get("action") === "new") {
+      setEditing("new"); router.replace("/leads");
     }
-  };
+  }, [params, router]);
 
-  return (
-    <div
-      className="fixed inset-0 bg-black/40 backdrop-blur-[2px] flex items-center justify-center z-50 animate-fade-in"
-      onClick={onClose}
-    >
-      <div
-        className="bg-[var(--bg-card)] border-2 border-[var(--border-ink)] shadow-[8px_8px_0px_rgba(0,0,0,0.1)] w-full max-w-md relative"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="bg-[var(--bg-paper)] p-4 border-b-2 border-[var(--border-ink)] flex justify-between items-center">
-          <h2 className="font-sans font-bold text-xl">New Lead Entry</h2>
-          <button
-            onClick={onClose}
-            className="font-bold text-xl hover:text-red-500"
-          >
-            ×
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
-          <div>
-            <label className="block font-mono text-xs font-bold uppercase mb-1">
-              Company Name *
-            </label>
-            <input
-              type="text"
-              className="w-full bg-transparent border-b-2 border-[var(--border-pencil)] px-2 py-1 font-sans text-lg focus:border-[var(--accent-blue)] focus:outline-none"
-              value={formData.company_name}
-              onChange={(e) =>
-                setFormData({ ...formData, company_name: e.target.value })
-              }
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block font-mono text-xs font-bold uppercase mb-1">
-              Contact Name *
-            </label>
-            <input
-              type="text"
-              className="w-full bg-[var(--bg-paper)] border border-[var(--border-pencil)] px-3 py-2 font-sans"
-              value={formData.contact_name}
-              onChange={(e) =>
-                setFormData({ ...formData, contact_name: e.target.value })
-              }
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block font-mono text-xs font-bold uppercase mb-1">
-                Email
-              </label>
-              <input
-                type="email"
-                className="w-full bg-[var(--bg-paper)] border border-[var(--border-pencil)] px-3 py-2 font-mono text-xs"
-                value={formData.contact_email}
-                onChange={(e) =>
-                  setFormData({ ...formData, contact_email: e.target.value })
-                }
-              />
-            </div>
-            <div>
-              <label className="block font-mono text-xs font-bold uppercase mb-1">
-                Phone
-              </label>
-              <input
-                type="tel"
-                className="w-full bg-[var(--bg-paper)] border border-[var(--border-pencil)] px-3 py-2 font-mono text-xs"
-                value={formData.contact_phone}
-                onChange={(e) =>
-                  setFormData({ ...formData, contact_phone: e.target.value })
-                }
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block font-mono text-xs font-bold uppercase mb-1">
-              Source
-            </label>
-            <select
-              className="w-full bg-[var(--bg-paper)] border border-[var(--border-pencil)] px-3 py-2 font-sans"
-              value={formData.source}
-              onChange={(e) =>
-                setFormData({ ...formData, source: e.target.value })
-              }
-            >
-              {config?.lead_sources.map((source: string) => (
-                <option key={source} value={source}>
-                  {source}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex gap-3 justify-end pt-4 border-t border-[var(--border-pencil)] border-dashed mt-6">
-            <button
-              type="button"
-              onClick={onClose}
-              className="font-mono text-xs uppercase hover:underline"
-            >
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary" disabled={loading}>
-              {loading ? "Writing..." : "Add Entry"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+  const visible = leads.filter(lead =>
+    (!status || lead.status === status) && (!owner || lead.owner === owner) &&
+    (!followUpOnly || (!!lead.next_follow_up && lead.next_follow_up <= today && !["Lost", "Unqualified"].includes(lead.status))) &&
+    `${lead.company_name} ${lead.contact_name} ${lead.contact_phone || ""} ${lead.contact_email || ""}`.toLowerCase().includes(search.toLowerCase())
   );
+
+  if (loading) return <div className="p-8" role="status">Memuat prospek…</div>;
+  if (error) return <div className="p-8" role="alert"><p>{error}</p><button className="btn-primary mt-4" onClick={load}>Coba lagi</button></div>;
+  return (
+    <main className="p-4 md:p-8 max-w-7xl mx-auto">
+      <div className="flex flex-wrap gap-4 justify-between items-center mb-6 border-b-2 pb-4">
+        <div><h1 className="text-3xl font-bold">Prospek Keeppack</h1><p className="text-sm mt-2">{leads.length} prospek • {team?.role === "admin" ? "Akses admin" : `PIC: ${team?.owner}`}</p></div>
+        <button className="btn-primary" onClick={() => setEditing("new")}>+ Tambah prospek</button>
+      </div>
+      <div className="flex flex-wrap gap-3 mb-5 items-center">
+        <input aria-label="Cari prospek" placeholder="Cari perusahaan, kontak, telepon…" className="border p-2 bg-white min-w-64" value={search} onChange={e => setSearch(e.target.value)} />
+        <select aria-label="Filter status" className="border p-2 bg-white" value={status} onChange={e => setStatus(e.target.value)}>
+          <option value="">Semua status</option>{config?.lead_statuses.map(s => <option key={s} value={s}>{statusLabels[s] || s}</option>)}
+        </select>
+        {team?.role === "admin" && <select aria-label="Filter PIC" className="border p-2 bg-white" value={owner} onChange={e => setOwner(e.target.value)}>
+          <option value="">Semua PIC</option>{Array.from(new Set([...team.owners, ...leads.map(l => l.owner).filter((v): v is string => !!v)])).map(o => <option key={o}>{o}</option>)}
+        </select>}
+        <label className="flex gap-2 items-center"><input type="checkbox" checked={followUpOnly} onChange={e => setFollowUpOnly(e.target.checked)} />Follow-up jatuh tempo</label>
+      </div>
+      <p className="text-sm mb-3">Menampilkan {visible.length} prospek. Tanggal mengikuti WIB.</p>
+      <div className="overflow-x-auto border-2 bg-white">
+        <table className="w-full text-left min-w-[1000px]">
+          <thead className="border-b-2 bg-[var(--bg-paper)]"><tr>{["Perusahaan / Kontak", "Kontak", "PIC", "Status", "Inbound / Onboarding", "Follow-up berikutnya", "Aksi"].map(h => <th className="p-3" key={h}>{h}</th>)}</tr></thead>
+          <tbody>{visible.map(lead => <tr key={lead.lead_id} className="border-b align-top">
+            <td className="p-3"><strong>{lead.company_name}</strong><p>{lead.contact_name}</p><small>{sourceLabels[lead.source] || lead.source}{lead.location ? ` • ${lead.location}` : ""}</small></td>
+            <td className="p-3"><p>{lead.contact_phone || "—"}</p><p>{lead.contact_email || ""}</p></td>
+            <td className="p-3">{lead.owner || "Belum ditetapkan"}</td>
+            <td className="p-3">{statusLabels[lead.status] || lead.status}</td>
+            <td className="p-3"><p>Inbound: {displayDate(lead.inbound_date)}</p><p>Onboard: {displayDate(lead.onboarding_date)}</p></td>
+            <td className="p-3"><p>{lead.next_action || "—"}</p><p className={lead.next_follow_up && lead.next_follow_up < today && !["Lost", "Unqualified"].includes(lead.status) ? "text-red-700 font-bold" : ""}>{displayDate(lead.next_follow_up)}</p></td>
+            <td className="p-3 space-y-2"><button className="border px-3 py-1 block" onClick={() => setEditing(lead)}>Edit</button>
+              {!["Qualified", "Lost", "Unqualified"].includes(lead.status) && <button className="border px-3 py-1 block" onClick={() => setConverting(lead)}>Buat peluang</button>}
+            </td>
+          </tr>)}{!visible.length && <tr><td className="p-8 text-center" colSpan={7}>Tidak ada prospek sesuai filter.</td></tr>}</tbody>
+        </table>
+      </div>
+      {editing && config && team && <ProspectForm lead={editing === "new" ? null : editing} config={config} team={team} onClose={() => setEditing(null)} onSaved={lead => {
+        setLeads(previous => previous.some(l => l.lead_id === lead.lead_id) ? previous.map(l => l.lead_id === lead.lead_id ? lead : l) : [...previous, lead]);
+        setEditing(null);
+      }} />}
+      {converting && <ConvertLeadModal lead={converting} onClose={() => setConverting(null)} onSuccess={() => { setConverting(null); void load(); }} />}
+    </main>
+  );
+}
+
+function ProspectForm({ lead, config, team, onClose, onSaved }: { lead: Lead | null; config: Config; team: TeamContext; onClose: () => void; onSaved: (lead: Lead) => void }) {
+  const [form, setForm] = useState({
+    company_name: lead?.company_name || "", contact_name: lead?.contact_name || "",
+    contact_phone: lead?.contact_phone || "", contact_email: lead?.contact_email || "",
+    source: lead?.source || "Other", status: lead?.status || "New",
+    owner: lead?.owner || team.owner, inbound_date: lead?.inbound_date || "",
+    onboarding_date: lead?.onboarding_date || "", next_action: lead?.next_action || "",
+    next_follow_up: lead?.next_follow_up || "", location: lead?.location || "",
+    channel: lead?.channel || "", loss_reason: lead?.loss_reason || "", notes: lead?.notes || "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  type Key = keyof typeof form;
+  function change(key: Key, value: string) { setForm(old => ({ ...old, [key]: value })); }
+  function field(key: Key, label: string, type = "text", required = false) {
+    return <label className="block text-sm">{label}{required ? " *" : " (opsional)"}<input type={type} required={required} value={form[key]} onChange={e => change(key, e.target.value)} className="block border p-2 w-full mt-1 bg-white" /></label>;
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault(); setError("");
+    if (!form.company_name.trim() || !form.contact_name.trim()) { setError("Nama perusahaan dan kontak wajib diisi."); return; }
+    if (!!form.next_action.trim() !== !!form.next_follow_up) { setError("Isi tindakan dan tanggal follow-up bersamaan, atau kosongkan keduanya."); return; }
+    if (form.status === "Lost" && !form.loss_reason.trim()) { setError("Isi alasan kehilangan prospek."); return; }
+    setSaving(true);
+    try {
+      const payload = { ...form, company_name: form.company_name.trim(), contact_name: form.contact_name.trim(), inbound_date: form.inbound_date || null, onboarding_date: form.onboarding_date || null, next_follow_up: form.next_follow_up || null };
+      const result = lead ? await updateLead(lead.lead_id, payload) : await createLead(payload);
+      onSaved(result);
+    } catch (err) { setError(err instanceof Error ? err.message : "Gagal menyimpan prospek."); }
+    finally { setSaving(false); }
+  }
+  return <div className="fixed inset-0 z-50 bg-black/50 flex justify-center items-center p-3" onClick={() => { if (!saving) onClose(); }}>
+    <section role="dialog" aria-modal="true" aria-labelledby="prospect-title" className="bg-[var(--bg-paper)] w-full max-w-2xl max-h-[90vh] overflow-y-auto border-2 shadow-xl p-5" onClick={e => e.stopPropagation()}>
+      <div className="flex justify-between items-center"><h2 id="prospect-title" className="text-2xl font-bold">{lead ? "Edit prospek" : "Tambah prospek"}</h2><button aria-label="Tutup form" disabled={saving} onClick={onClose}>✕</button></div>
+      <p className="text-sm mt-2 mb-5">* Wajib diisi. Tanggal inbound dan onboarding boleh masa depan.</p>
+      <form onSubmit={submit} className="space-y-4">
+        <div className="grid sm:grid-cols-2 gap-4">{field("company_name", "Perusahaan / Brand", "text", true)}{field("contact_name", "Nama kontak", "text", true)}{field("contact_phone", "Telepon / WhatsApp", "tel")}{field("contact_email", "Email", "email")}</div>
+        <div className="grid sm:grid-cols-2 gap-4">
+          <label className="text-sm">Sumber prospek *<select className="block border p-2 w-full mt-1 bg-white" value={form.source} onChange={e => change("source", e.target.value)} required>{config.lead_sources.map(s => <option value={s} key={s}>{sourceLabels[s] || s}</option>)}</select></label>
+          <label className="text-sm">Status *<select className="block border p-2 w-full mt-1 bg-white" value={form.status} onChange={e => change("status", e.target.value)} required>{config.lead_statuses.map(s => <option value={s} key={s}>{statusLabels[s] || s}</option>)}</select></label>
+          <label className="text-sm">PIC sales *<select className="block border p-2 w-full mt-1 bg-white disabled:opacity-70" required value={form.owner} disabled={team.role !== "admin"} onChange={e => change("owner", e.target.value)}>{Array.from(new Set([...team.owners, ...(form.owner ? [form.owner] : [])])).map(o => <option key={o}>{o}</option>)}</select><small>{team.role === "admin" ? "Admin dapat memindahkan prospek ke PIC terdaftar." : "PIC mengikuti akun login Anda."}</small></label>
+          {field("location", "Lokasi / Gudang")}{field("channel", "Kanal penjualan")}
+          {field("inbound_date", "Tanggal inbound", "date")}{field("onboarding_date", "Tanggal onboarding", "date")}
+        </div>
+        <fieldset className="border p-3 space-y-3"><legend>Follow-up berikutnya</legend><p className="text-sm">Opsional. Jika dijadwalkan, isi tindakan dan tanggal.</p>{field("next_action", "Tindakan")}{field("next_follow_up", "Tanggal follow-up", "date")}</fieldset>
+        {field("loss_reason", "Alasan kehilangan prospek", "text", form.status === "Lost")}
+        <label className="block text-sm">Catatan (opsional)<textarea className="block border p-2 w-full mt-1 bg-white" rows={3} value={form.notes} onChange={e => change("notes", e.target.value)} /></label>
+        {error && <p role="alert" className="text-red-700 bg-red-50 p-3">{error}</p>}
+        <div className="flex justify-end gap-4 pt-3"><button type="button" disabled={saving} onClick={onClose}>Batal</button><button className="btn-primary" disabled={saving}>{saving ? "Menyimpan…" : "Simpan prospek"}</button></div>
+      </form>
+    </section>
+  </div>;
 }
