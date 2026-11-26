@@ -13,7 +13,7 @@ import MobileBottomNav from "@/components/MobileBottomNav";
 import { Suspense } from "react";
 
 export const metadata: Metadata = {
-  title: "Keeppack — Sheety Uji Coba",
+  title: "Keeppack — CRM",
   description: "A tactile, paper-inspired CRM built on Google Sheets",
   icons: {
     icon: "/icon.svg",
