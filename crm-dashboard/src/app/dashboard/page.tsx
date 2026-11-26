@@ -25,7 +25,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     // Check for sheet selection in local storage
-    const saved = process.env.NEXT_PUBLIC_KEEPPACK_TEAM_MODE === "true" ? "Keeppack — Sheet Uji" : localStorage.getItem("selected_sheet_name");
+    const saved = process.env.NEXT_PUBLIC_KEEPPACK_TEAM_MODE === "true" ? "Keeppack — CRM" : localStorage.getItem("selected_sheet_name");
     if (saved) {
       setSelectedSheet(saved);
     }
