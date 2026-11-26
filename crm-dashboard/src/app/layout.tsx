@@ -39,7 +39,7 @@ export default function RootLayout({
               <KeyboardShortcutsProvider>
                 <div className="min-h-screen flex flex-col bg-paper text-ink">
                   <Header />
-                  <main className="flex-1 relative"><div role="status" className="px-4 py-2 text-center text-sm border-b">KEEPPACK · UJI COBA SHEETY — belum menggantikan CRM aktif</div>{children}</main>
+                  <main className="flex-1 relative">{children}</main>
                   <Footer />
                   {/* Spacer for mobile bottom nav */}
                   <div className="h-20 md:hidden" />
