@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getLeads, createLead, updateLead, getConfig, getTeamContext, Lead, Config, TeamContext } from "@/lib/api";
 import ConvertLeadModal from "@/components/modals/ConvertLeadModal";
+import LeadImport from "@/components/LeadImport";
 
 const statusLabels: Record<string, string> = {
   New: "Baru", Contacted: "Sudah dihubungi", Qualified: "Terkualifikasi",
@@ -83,6 +84,7 @@ export default function LeadsPage() {
         </select>}
         <label className="flex gap-2 items-center"><input type="checkbox" checked={followUpOnly} onChange={e => setFollowUpOnly(e.target.checked)} />Follow-up jatuh tempo</label>
       </div>
+      {team?.role === "admin" && <LeadImport leads={leads} onImported={() => { void load(); }} />}
       <p className="text-sm mb-3">Menampilkan {visible.length} prospek. Tanggal mengikuti WIB.</p>
       <div className="overflow-x-auto border-2 bg-white">
         <table className="w-full text-left min-w-[1000px]">
